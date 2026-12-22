@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Render</title>
+<body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import { Estudio } from '/src/estudio.js';
+let est;
+const b64 = (blob) => new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(blob); });
+const jpeg = (cv, q = 0.95) => new Promise((ok) => cv.toBlob(ok, 'image/jpeg', q)).then(b64);
+window.fabrica = {
+  async iniciar(op) {
+    est = await Estudio.criar(op); document.body.append(est.canvas);
+    const gl = est.r.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info');
+    return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'desconhecido';
+  },
+  carregar: (id) => est.carregar(id),
+  quadro: (t) => { est.quadro(t); return jpeg(est.canvas); },
+  /** Folha de contato: 3 fases do movimento × 3 tomadas. */
+  folha(id) {
+    est.carregar(id);
+    const w = est.canvas.width, h = est.canvas.height, f = document.createElement('canvas'); f.width = w * 5; f.height = h; const g = f.getContext('2d');
+    [[0, 0], [1, 0], [0.5, 1], [1, 1], [0.7, 2]].forEach(([c, i], k) => { est.avulso(c, i, k === 0); g.drawImage(est.canvas, k * w, 0); });
+    return jpeg(f, 0.9);
+  },
+};
+window.pronto = true;
+</script>

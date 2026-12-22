@@ -1,0 +1,23 @@
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; src: url(/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2) format("woff2"); }
+:root { --fundo: #14181d; --painel: #1c2229; --linha: #323b45; --texto: #eef1f4; --suave: #a4afba; --grupo: #bfe3f2; }
+* { box-sizing: border-box; margin: 0; }
+body { display: grid; grid-template-columns: 290px 1fr; height: 100vh; background: var(--fundo); color: var(--texto); font: 500 18px/1.35 "Barlow Condensed", "Arial Narrow", sans-serif; }
+aside { background: var(--painel); overflow-y: auto; padding: 24px 0 24px; }
+h1 { font-weight: 800; font-size: 30px; line-height: 1; padding: 0 20px 18px; }
+h2 { font-weight: 800; font-size: 19px; padding: 14px 20px 4px; color: var(--cor); }
+nav button { display: block; width: 100%; padding: 6px 20px; text-align: left; background: none; border: 0; color: var(--texto); font: inherit; cursor: pointer; }
+nav button:hover { background: #262e37; }
+nav button[aria-current="true"] { background: var(--cor); color: #14181d; }
+main { display: grid; grid-template-rows: 1fr auto auto; min-width: 0; min-height: 0; }
+#palco { display: grid; place-items: center; min-height: 0; padding: 20px; }
+#palco canvas { max-width: 100%; max-height: calc(100vh - 170px); border-radius: 6px; }
+#controles, #comando { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 20px; border-top: 1px solid var(--linha); }
+#tempo { flex: 1; min-width: 160px; accent-color: var(--grupo); }
+#relogio { min-width: 9ch; font-variant-numeric: tabular-nums; color: var(--suave); }
+#controles button, #comando button, select, input[type="number"] { font: inherit; color: var(--texto); background: var(--painel); border: 1px solid var(--linha); border-radius: 5px; padding: 6px 12px; }
+#controles button, #comando button { cursor: pointer; min-width: 84px; }
+input[type="number"] { width: 68px; }
+code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--suave); }
+:focus-visible { outline: 2px solid var(--grupo); outline-offset: 2px; }
+@media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 34vh 1fr; height: auto; min-height: 100vh; } #palco canvas { max-height: 70vh; } }

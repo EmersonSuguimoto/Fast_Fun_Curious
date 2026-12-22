@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fábrica de exercícios</title>
+<link rel="stylesheet" href="src/app.css">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<aside>
+  <h1>Fábrica de exercícios</h1>
+  <nav id="lista" aria-label="Exercícios por grupo muscular"></nav>
+</aside>
+<main>
+  <div id="palco"><p id="carregando">Esculpindo o manequim…</p></div>
+  <div id="controles">
+    <button id="tocar" type="button" aria-pressed="true">Pausar</button>
+    <input id="tempo" type="range" min="0" max="1" step="0.001" value="0" aria-label="Posição no vídeo">
+    <output id="relogio">0,0 s</output>
+    <label>Formato <select id="formato"><option value="vertical">Vertical 9:16</option><option value="quadrado">Quadrado 1:1</option><option value="horizontal">Horizontal 16:9</option></select></label>
+    <label>Repetições <input id="reps" type="number" min="1" max="50" value="6"></label>
+    <label class="caixa"><input id="legenda" type="checkbox" checked> Textos</label>
+  </div>
+  <div id="comando"><code id="cmd"></code><button id="copiar" type="button">Copiar comando</button></div>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
