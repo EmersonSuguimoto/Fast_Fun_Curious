@@ -13,6 +13,7 @@ window.fabrica = {
     const gl = est.r.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info');
     return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'desconhecido';
   },
+  manequim: (m) => est.trocarManequim(m),
   carregar: (id) => est.carregar(id),
   quadro: (t) => { est.quadro(t); return jpeg(est.canvas); },
   /** Folha de contato: 3 fases do movimento × 3 tomadas. */

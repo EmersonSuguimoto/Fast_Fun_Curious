@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { iniciarServidor } from './servidor.mjs';
+import { MODELOS } from './src/corpo.js';
 import { EXERCICIOS, GRUPOS, buscar } from './src/exercicios/index.js';
 
 const AJUDA = `
@@ -17,6 +18,10 @@ Fábrica de vídeos de exercícios
   node render.mjs --tudo                         catálogo inteiro
 
 Opções
+  --manequim homem|mulher|ambos                  padrão: homem
+  --musculos auto|corpo|pele                     auto: abre a pele sobre os músculos trabalhados e mostra
+                                                 a musculatura toda na tomada de foco; corpo: sempre toda;
+                                                 pele: nunca mostra por dentro
   --formato vertical|quadrado|horizontal         padrão: vertical (1080x1920)
   --reps N          repetições por vídeo         padrão: 6
   --fps N           quadros por segundo          padrão: 30
@@ -24,7 +29,7 @@ Opções
   --paralelo N      navegadores em paralelo     padrão: automático (1 com placa de vídeo)
   --rascunho        atalho para --escala 0.5 --fps 15
   --sem-legenda     só a animação, sem textos
-  --compilar        junta os vídeos: um arquivo por grupo (e um geral)
+  --compilar        junta os vídeos: um arquivo por grupo (e um geral) para cada manequim
   --folha           gera imagens de conferência em vez de vídeo
   --saida PASTA     padrão: ./saida
   --listar          mostra grupos e exercícios
@@ -33,7 +38,7 @@ Opções
 const { values: op } = parseArgs({
   options: {
     exercicio: { type: 'string', multiple: true, short: 'e' }, grupo: { type: 'string', multiple: true, short: 'g' }, tudo: { type: 'boolean' },
-    formato: { type: 'string', default: 'vertical' }, reps: { type: 'string', default: '6' }, fps: { type: 'string' }, escala: { type: 'string' },
+    manequim: { type: 'string', default: 'homem', short: 'm' }, musculos: { type: 'string', default: 'auto' }, formato: { type: 'string', default: 'vertical' }, reps: { type: 'string', default: '6' }, fps: { type: 'string' }, escala: { type: 'string' },
     paralelo: { type: 'string' }, rascunho: { type: 'boolean' }, 'sem-legenda': { type: 'boolean' }, compilar: { type: 'boolean' }, folha: { type: 'boolean' },
     saida: { type: 'string' }, listar: { type: 'boolean' }, ajuda: { type: 'boolean', short: 'h' },
   },
@@ -46,6 +51,9 @@ if (op.listar) {
 }
 if (op.ajuda || !(op.exercicio || op.grupo || op.tudo)) { console.log(AJUDA); process.exit(op.ajuda ? 0 : 1); }
 if (!['vertical', 'quadrado', 'horizontal'].includes(op.formato)) sair(`Formato inválido: ${op.formato}`);
+const manequins = op.manequim === 'ambos' ? Object.keys(MODELOS) : [op.manequim];
+if (!MODELOS[manequins[0]]) sair(`Manequim inválido: ${op.manequim}. Opções: ${Object.keys(MODELOS).join(', ')}, ambos`);
+if (!['auto', 'corpo', 'pele'].includes(op.musculos)) sair(`Opção inválida em --musculos: ${op.musculos}. Use auto, corpo ou pele`);
 for (const g of op.grupo ?? []) if (!GRUPOS[g]) sair(`Grupo inválido: ${g}. Opções: ${Object.keys(GRUPOS).join(', ')}`);
 
 let lista = op.tudo ? EXERCICIOS : [];
@@ -71,7 +79,7 @@ async function abrirNavegador() {
 const naTodas = (fn, arg) => Promise.all(pags.map((p) => p.evaluate(fn, arg)));
 const { srv, url } = await iniciarServidor(0);
 const navs = [], pags = [];
-const opcoes = { formato: op.formato, escala: op.folha ? 0.3 * (op.escala ? escala : 1) : escala, reps, legenda: !op['sem-legenda'] };
+const opcoes = { formato: op.formato, escala: op.folha ? 0.3 * (op.escala ? escala : 1) : escala, reps, legenda: !op['sem-legenda'], manequim: manequins[0], musculos: op.musculos };
 async function abrirPagina() {
   const nav = await abrirNavegador(), p = await nav.newPage();
   p.on('pageerror', (e) => console.error('[página]', e.message));
@@ -86,16 +94,18 @@ if (!paralelo) paralelo = semPlaca ? Math.min(4, availableParallelism()) : 1;
 await Promise.all(Array.from({ length: paralelo - 1 }, abrirPagina));
 console.log(`Render: ${semPlaca ? 'processador (sem placa de vídeo)' : gpu}, ${paralelo} em paralelo`);
 
-const feitos = [];
-for (const [i, ex] of lista.entries()) {
-  const rot = `[${i + 1}/${lista.length}] ${ex.nome}`;
+const feitos = [], fila = manequins.flatMap((m) => lista.map((ex) => ({ m, ex })));
+let vestido = manequins[0];
+for (const [i, { m, ex }] of fila.entries()) {
+  if (m !== vestido) { await naTodas((x) => fabrica.manequim(x), m); vestido = m; }
+  const rot = `[${i + 1}/${fila.length}] ${ex.nome} (${m})`;
   if (op.folha) {
-    const arq = path.join(saida, `folha-${ex.id}.jpg`);
+    const arq = path.join(saida, `folha-${ex.id}-${m}.jpg`);
     writeFileSync(arq, Buffer.from(await pag.evaluate((id) => fabrica.folha(id), ex.id), 'base64')); console.log(`${rot} → ${arq}`); continue;
   }
   const [{ duracao }] = await naTodas((id) => fabrica.carregar(id), ex.id);
   const total = Math.round(duracao * fps), pasta = path.join(saida, ex.grupo); mkdirSync(pasta, { recursive: true });
-  const arq = path.join(pasta, `${ex.id}-${op.formato}.mp4`);
+  const arq = path.join(pasta, `${ex.id}-${m}-${op.formato}.mp4`);
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', arq], { stdio: ['pipe', 'inherit', 'inherit'] });
@@ -108,7 +118,7 @@ for (const [i, ex] of lista.entries()) {
   }
   ff.stdin.end(); await fim;
   console.log(`${process.stdout.isTTY ? '\r' : ''}${rot} → ${arq}  (${duracao.toFixed(1)} s de vídeo em ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-  feitos.push({ ex, arq });
+  feitos.push({ m, ex, arq });
 }
 await Promise.all(navs.map((n) => n.close())); srv.close();
 
@@ -120,7 +130,9 @@ if (op.compilar && feitos.length) {
     rmSync(txt); if (r.status !== 0) sair(`Falha ao compilar ${nome}`);
     console.log(`Treino → ${arq}`);
   };
-  const grupos = [...new Set(feitos.map((f) => f.ex.grupo))];
-  for (const g of grupos) juntar(g, feitos.filter((f) => f.ex.grupo === g));
-  if (grupos.length > 1) juntar('completo', feitos);
+  for (const m of manequins) {
+    const meus = feitos.filter((f) => f.m === m), grupos = [...new Set(meus.map((f) => f.ex.grupo))];
+    for (const g of grupos) juntar(`${g}-${m}`, meus.filter((f) => f.ex.grupo === g));
+    if (grupos.length > 1) juntar(`completo-${m}`, meus);
+  }
 }

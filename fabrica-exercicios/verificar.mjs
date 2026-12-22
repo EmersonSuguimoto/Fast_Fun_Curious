@@ -1,22 +1,25 @@
 // Confere todos os exercícios sem renderizar: alcance das mãos/pés, ângulos articulares, contato com o piso e continuidade.
 import { EXERCICIOS } from './src/exercicios/index.js';
-import { NOMES_MUSCULOS } from './src/corpo.js';
-import { resolverPose } from './src/esqueleto.js';
+import { MODELOS } from './src/corpo.js';
+import { NOMES_MUSCULOS } from './src/musculos.js';
+import { criarEsqueleto } from './src/esqueleto.js';
 
 const PASSOS = 40;
 let ruins = 0;
 const ids = new Set();
 for (const ex of EXERCICIOS) {
   const probs = new Map();
-  const anota = (msg, c) => { const k = msg.replace(/[\d.,]+/g, '#'); if (!probs.has(k)) probs.set(k, `${msg} (c=${c.toFixed(2)})`); };
+  let quem = '';
+  const anota = (msg, c) => { msg = `${quem}: ${msg}`; const k = msg.replace(/[\d.,]+/g, '#'); if (!probs.has(k)) probs.set(k, `${msg} (c=${c.toFixed(2)})`); };
   try {
     if (ids.has(ex.id)) throw new Error('id repetido'); ids.add(ex.id);
     for (const m of [...ex.primarios, ...ex.secundarios]) if (!NOMES_MUSCULOS[m]) throw new Error(`músculo desconhecido: ${m}`);
-    const pecas = ex.montar();
+    for (const modelo of Object.keys(MODELOS)) {
+    const esq = criarEsqueleto(modelo), pecas = ex.montar(); quem = modelo;
     let ant = {};
     for (let i = 0; i <= PASSOS; i++) {
-      const c = i / PASSOS, r = resolverPose(ex.pose(c));
-      ex.animar?.(c, pecas, r);
+      const c = i / PASSOS, r = esq.resolverPose(ex.pose(c, esq));
+      ex.animar?.(c, pecas, r, esq);
       r.avisos.forEach((a) => anota(a, c));
       const atual = {};
       for (const l of ['E', 'D']) {
@@ -29,6 +32,7 @@ for (const ex of EXERCICIOS) {
         atual[l] = pts;
       }
       ant = atual;
+    }
     }
   } catch (e) { probs.set('erro', e.stack.split('\n').slice(0, 2).join(' ')); }
   console.log(`${probs.size ? '✗' : '✓'} ${ex.grupo.padEnd(12)} ${ex.id}`);

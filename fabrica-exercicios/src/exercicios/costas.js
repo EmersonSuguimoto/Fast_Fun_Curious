@@ -20,17 +20,17 @@ export default [
   },
   {
     id: 'remada-curvada', nome: 'Remada curvada', equipamento: 'Barra',
-    primarios: ['dorsal', 'costas_meio'], secundarios: ['trapezio', 'biceps', 'lombar', 'deltoide_post'],
+    primarios: ['dorsal', 'costas_meio'], secundarios: ['romboides', 'trapezio', 'biceps', 'lombar'],
     tempo: { ida: 1.0, pausaFim: 0.3, volta: 1.4, pausaInicio: 0.2 }, fases: ['Puxa', 'Desce'], forca: 'ida',
     dicas: ['Tronco inclinado e coluna neutra', 'Puxe a barra em direção ao umbigo', 'Junte as escápulas no fim do movimento'],
     vistas: [[128, 14], [48, 8]], foco: [168, 38],
     montar: () => ({ barra: eq.barra({ anilhas: [0.225] }) }),
-    pose: (c) => {
+    pose: (c, esq) => {
       const p = {
         quadril: { pos: [0, 0.865, -0.185], rot: [54, 0, 0] }, coluna: { lombar: 2, torax: mix(4, 0, c) }, cabeca: { flex: -26 },
         ombros: { protr: mix(10, -14, c), elev: mix(2, -2, c) }, pes: { E: { bola: [0.15, 0, 0.09], yaw: 10 } },
       };
-      const z0 = 0.215, y0 = pendurado(p, 0.30, z0);
+      const z0 = 0.215, y0 = pendurado(esq, p, 0.30, z0);
       p.maos = { E: { alvo: [0.30, mix(y0, 0.862, c), mix(z0, 0.075, c)], polegar: [-1, 0, 0], polo: mix([0.5, 0.4, -1], [0.45, 1, -0.75], c) } };
       return p;
     },

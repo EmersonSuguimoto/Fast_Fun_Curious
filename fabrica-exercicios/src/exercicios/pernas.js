@@ -1,7 +1,8 @@
 import * as eq from '../equipamentos.js';
 import { mix, sen, cos, pendurado, pelvePor } from '../util.js';
 
-const NAS_COSTAS = [0, 1.492, -0.108]; // onde a barra apoia no trapézio (coordenada de repouso)
+// Onde a barra apoia no trapézio (coordenada de repouso): encostada na pele de cada modelo.
+const nasCostas = ({ corpo }) => [0, 1.492, corpo.M.barra];
 
 export const quadriceps = [
   {
@@ -11,16 +12,16 @@ export const quadriceps = [
     dicas: ['Joelhos na direção da ponta dos pés', 'Peito aberto e coluna neutra', 'Desça até a coxa passar da paralela'],
     vistas: [[40, 8], [90, 4]], foco: [48, 2],
     montar: () => ({ barra: eq.barra(), suporte: eq.montantes({ x: 0.54, z: -0.62, alt: 1.62, gancho: 1.38 }) }),
-    pose: (c) => {
-      const rx = mix(5, 35, c), y = mix(0.945, 0.505, c);
-      const z = pelvePor(NAS_COSTAS, [0, 0, 0.045], rx + 3)[2];
+    pose: (c, esq) => {
+      const rx = mix(5, 35, c), y = mix(0.945, 0.505, c), barra = nasCostas(esq);
+      const z = pelvePor(barra, [0, 0, 0.045], rx + 3)[2];
       return {
         quadril: { pos: [0, y, z], rot: [rx, 0, 0] }, coluna: { lombar: 1, torax: 2 }, cabeca: { flex: mix(-2, -20, c) },
         pes: { E: { bola: [0.205, 0, 0.115], yaw: 20, polo: [0.42, 0, 1] } }, ombros: { protr: -8, elev: 2 },
-        maos: { E: { ref: 'torax', alvo: [0.40, NAS_COSTAS[1], NAS_COSTAS[2]], polegar: [-1, 0, 0], polo: [0.2, -1, -0.55] } },
+        maos: { E: { ref: 'torax', alvo: [0.40, barra[1], barra[2]], polegar: [-1, 0, 0], polo: [0.2, -1, -0.55] } },
       };
     },
-    animar: (c, p, r) => { p.barra.position.copy(r.ponto('torax', NAS_COSTAS)); },
+    animar: (c, p, r, esq) => { p.barra.position.copy(r.ponto('torax', nasCostas(esq))); },
   },
   {
     id: 'leg-press-45', nome: 'Leg press 45°', equipamento: 'Leg press',
@@ -65,13 +66,13 @@ export const gluteos = [
     dicas: ['Empurre o quadril para trás', 'Barra sempre rente às pernas', 'Joelhos semiflexionados e coluna reta'],
     vistas: [[122, 8], [90, 5]], foco: [150, 4],
     montar: () => ({ barra: eq.barra({ anilhas: [0.17, 0.14] }) }),
-    pose: (c) => {
+    pose: (c, esq) => {
       const p = {
         quadril: { pos: [0, mix(0.955, 0.897, c), mix(-0.015, -0.222, c)], rot: [mix(3, 72, c), 0, 0] }, coluna: { lombar: mix(0, 3, c), torax: mix(0, 4, c) }, cabeca: { flex: mix(0, -22, c) },
         pes: { E: { bola: [0.125, 0, 0.115], yaw: 6 } }, ombros: { protr: 4 },
       };
       const x = 0.245, z = mix(0.125, 0.140, Math.sin(c * Math.PI / 2));
-      p.maos = { E: { alvo: [x, pendurado(p, x, z), z], polegar: [-1, 0, 0], polo: [1, 0, -0.6] } };
+      p.maos = { E: { alvo: [x, pendurado(esq, p, x, z), z], polegar: [-1, 0, 0], polo: [1, 0, -0.6] } };
       return p;
     },
     animar: (c, p, r) => eq.prenderNasDuas(p.barra, r.pegadas),
@@ -96,7 +97,7 @@ export const gluteos = [
   },
   {
     id: 'afundo-halteres', nome: 'Afundo com halteres', equipamento: 'Halteres',
-    primarios: ['gluteo', 'quadriceps'], secundarios: ['posterior', 'adutores', 'panturrilha'],
+    primarios: ['gluteo', 'quadriceps'], secundarios: ['gluteo_medio', 'posterior', 'adutores'],
     tempo: { ida: 1.4, pausaFim: 0.2, volta: 1.0, pausaInicio: 0.2 }, fases: ['Desce', 'Sobe'], forca: 'volta',
     dicas: ['Desça na vertical, não para a frente', 'Joelho da frente sobre o pé', 'Joelho de trás quase toca o chão'],
     vistas: [[58, 8], [90, 5]], foco: [112, 6],
@@ -113,7 +114,7 @@ export const gluteos = [
 export const panturrilha = [
   {
     id: 'panturrilha-em-pe', nome: 'Panturrilha em pé', equipamento: 'Degrau e halteres',
-    primarios: ['panturrilha'], secundarios: [],
+    primarios: ['panturrilha', 'soleo'], secundarios: [],
     tempo: { ida: 0.9, pausaFim: 0.4, volta: 1.3, pausaInicio: 0.25 }, fases: ['Sobe', 'Desce'], forca: 'ida',
     dicas: ['Alongue bem com o calcanhar embaixo', 'Suba o máximo na ponta dos pés', 'Segure um segundo no topo'],
     vistas: [[140, 6], [90, 4]], foco: [158, 6],

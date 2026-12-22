@@ -3,17 +3,22 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Manequim } from './manequim.js';
 import { MAT } from './equipamentos.js';
-import { J } from './corpo.js';
 import { GRUPOS, buscar } from './exercicios/index.js';
 import { FORMATOS, areaLivre, carregarFontes, desenharLegenda } from './legenda.js';
 
-const G = Math.PI / 180, FOV = 24;
+const G = Math.PI / 180, FOV = 24, ABRIR = 0.9; // ABRIR: segundos para a pele se abrir na tomada de foco
+export const MODOS_MUSCULO = ['auto', 'corpo', 'pele'];
 const suave5 = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 export class Estudio {
-  static async criar(op) { await carregarFontes(); return new Estudio(op); }
+  /** `manequim`: homem | mulher. `musculos`: auto (só os trabalhados; corpo todo na tomada de foco), corpo (sempre tudo) ou pele (nunca). */
+  static async criar(op = {}) {
+    await carregarFontes();
+    const e = new Estudio(op); await e.trocarManequim(op.manequim ?? 'homem');
+    return e;
+  }
 
-  constructor({ canvas, formato = 'vertical', escala = 1, reps = 6, legenda = true } = {}) {
+  constructor({ canvas, formato = 'vertical', escala = 1, reps = 6, legenda = true, musculos = 'auto' } = {}) {
     this.canvas = canvas ?? document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d');
     this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -25,8 +30,15 @@ export class Estudio {
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
     this.reps = reps; this.legenda = legenda; this.pecas = new THREE.Group(); this.cena.add(this.pecas);
     this._cenario(); this._luzes();
-    this.manequim = new Manequim(); this.cena.add(this.manequim.raiz);
+    this.musculos = musculos; this.prontos = {};
     this.formatar(formato, escala);
+  }
+
+  async trocarManequim(modelo) {
+    const m = await (this.prontos[modelo] ??= Manequim.criar(modelo));
+    if (this.manequim) this.cena.remove(this.manequim.raiz);
+    this.manequim = m; this.cena.add(m.raiz);
+    if (this.ex) this.carregar(this.ex.id);
   }
 
   formatar(formato, escala = this.escala ?? 1) {
@@ -104,16 +116,16 @@ export class Estudio {
   }
 
   _posar(c, esforco) {
-    const r = this.manequim.posar(this.ex.pose(c), esforco);
-    this.ex.animar?.(c, this.partes, r);
+    const r = this.manequim.posar(this.ex.pose(c, this.manequim.esq), esforco);
+    this.ex.animar?.(c, this.partes, r, this.manequim.esq);
     return r;
   }
 
   _pontosCorpo() {
-    const pts = [];
+    const pts = [], { J, corpo: { M } } = this.manequim.esq;
     for (const c of [0, 0.25, 0.5, 0.75, 1]) {
       const r = this._posar(c, 0);
-      pts.push(r.ponto('cabeca', [0, 1.80, 0]), r.ponto('cabeca', [0, 1.66, 0.09]), r.ponto('torax', [0, 1.35, 0.1]), r.ponto('torax', [0, 1.35, -0.1]), r.ponto('pelve', [0, 0.95, -0.12]));
+      pts.push(r.ponto('cabeca', [0, M.topo, -0.02]), r.ponto('cabeca', [0, 1.66, 0.09]), r.ponto('torax', [0, 1.35, 0.1]), r.ponto('torax', [0, 1.35, -0.1]), r.ponto('pelve', [0, 0.95, -0.12]));
       for (const l of ['E', 'D']) {
         const s = l === 'E' ? 1 : -1;
         pts.push(r.pegadas[l].pos.clone(), r.ossos['cot' + l].p, r.ossos['joe' + l].p, r.ponto('pe' + l, [s * J.bola[0], 0, 0.19]), r.ponto('pe' + l, [s * J.bola[0], 0, -0.08]));
@@ -129,7 +141,7 @@ export class Estudio {
     const usar = [];
     for (let i = 0; i < n; i += 23) {
       if (Math.abs(lado) > 0.5 && pos.getX(i) * lado < -0.02) continue;
-      if (this.ex.primarios.some((m) => this.manequim.pesosMusculos[m][i] > 0.6)) usar.push(i);
+      if (this.ex.primarios.some((m) => this.manequim.pesosMusculos[m][i] > 0.9)) usar.push(i);
     }
     for (const c of [0, 0.5, 1]) {
       this._posar(c, 0); this.manequim.raiz.updateMatrixWorld(true);
@@ -183,12 +195,19 @@ export class Estudio {
     this._iluminar(t.az);
   }
 
+  /** Quanto da musculatura interna aparece na tomada `i`, `dt` segundos depois do corte. */
+  _revelar(i, dt) {
+    const corpo = this.musculos === 'corpo' ? 1 : this.musculos === 'auto' && i === 2 ? suave5(Math.min(1, dt / ABRIR)) : 0;
+    this.manequim.revelar({ janela: this.musculos === 'pele' ? 0 : 1, corpo });
+  }
+
   /** Desenha o quadro do instante t (segundos). */
   quadro(t) {
     const f = this._fase(t), n = this.tomadas.length;
     const porTomada = this.reps / n, i = this.reps < n ? Math.min(n - 1, Math.floor(t / this.duracao * n)) : Math.min(n - 1, Math.floor(f.rep / porTomada + 1e-6));
     const ini = this.reps < n ? i * this.duracao / n : Math.ceil(i * porTomada - 1e-6) * this.durRep;
     const fim = this.reps < n ? (i + 1) * this.duracao / n : Math.ceil((i + 1) * porTomada - 1e-6) * this.durRep;
+    this._revelar(i, t - ini);
     this._posar(f.c, f.forca);
     this._mirar(i, (t - ini) / (fim - ini));
     this._desenhar({ t, rep: f.rep + 1, reps: this.reps, fase: f.fase, c: f.c, dica: this.ex.dicas[i % this.ex.dicas.length], dicaT: t - ini });
@@ -196,7 +215,7 @@ export class Estudio {
 
   /** Quadro avulso (folha de contato / conferência): contração e tomada fixas. */
   avulso(c, tomada, comLegenda = false) {
-    this._posar(c, 0.6); this._mirar(tomada, 0.5);
+    this._revelar(tomada, 9); this._posar(c, 0.6); this._mirar(tomada, 0.5);
     this._desenhar(comLegenda ? { t: 9, rep: 1, reps: this.reps, fase: this.ex.fases[0], c, dica: this.ex.dicas[tomada], dicaT: 9 } : null);
   }
 

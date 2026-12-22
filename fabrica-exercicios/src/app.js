@@ -19,8 +19,8 @@ const est = await Estudio.criar({ formato: 'vertical', escala: 0.6 });
 $('carregando').replaceWith(est.canvas);
 
 function comando() {
-  const f = $('formato').value, r = $('reps').value;
-  $('cmd').textContent = `node render.mjs --exercicio ${atual}${f === 'vertical' ? '' : ` --formato ${f}`}${r === '6' ? '' : ` --reps ${r}`}${$('legenda').checked ? '' : ' --sem-legenda'}`;
+  const f = $('formato').value, r = $('reps').value, m = $('manequim').value, mu = $('musculos').value;
+  $('cmd').textContent = `node render.mjs --exercicio ${atual}${m === 'homem' ? '' : ` --manequim ${m}`}${mu === 'auto' ? '' : ` --musculos ${mu}`}${f === 'vertical' ? '' : ` --formato ${f}`}${r === '6' ? '' : ` --reps ${r}`}${$('legenda').checked ? '' : ' --sem-legenda'}`;
 }
 function trocar(id) {
   atual = id; t = 0; history.replaceState(null, '', `#${id}`); est.carregar(id);
@@ -32,6 +32,8 @@ function tocar(v) { tocando = v; $('tocar').textContent = v ? 'Pausar' : 'Tocar'
 
 $('tocar').onclick = () => tocar(!tocando);
 $('tempo').oninput = (e) => { tocar(false); t = e.target.value * est.duracao * 0.9999; };
+$('manequim').onchange = async (e) => { await est.trocarManequim(e.target.value); comando(); };
+$('musculos').onchange = (e) => { est.musculos = e.target.value; comando(); };
 $('formato').onchange = (e) => { est.formatar(e.target.value); comando(); };
 $('reps').onchange = (e) => { est.reps = Math.max(1, Math.min(50, Math.round(+e.target.value) || 6)); e.target.value = est.reps; t = 0; comando(); };
 $('legenda').onchange = (e) => { est.legenda = e.target.checked; est.formatar(est.formato); comando(); };

@@ -1,5 +1,5 @@
 // Textos sobre o vídeo, desenhados em canvas 2D. Unidade base: largura/altura de 1080 px.
-import { NOMES_MUSCULOS } from './corpo.js';
+import { NOMES_MUSCULOS } from './musculos.js';
 
 export const FORMATOS = {
   vertical: { nome: 'Vertical 9:16', w: 1080, h: 1920, area: { x: [-0.86, 0.86], y: [-0.40, null] } },

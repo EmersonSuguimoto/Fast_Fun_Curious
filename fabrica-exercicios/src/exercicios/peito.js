@@ -37,7 +37,7 @@ export default [
   },
   {
     id: 'flexao-de-braco', nome: 'Flexão de braço', equipamento: 'Peso do corpo',
-    primarios: ['peitoral'], secundarios: ['triceps', 'deltoide_ant', 'abdomen'],
+    primarios: ['peitoral'], secundarios: ['triceps', 'deltoide_ant', 'serratil'],
     tempo: { ida: 1.3, pausaFim: 0.15, volta: 0.9, pausaInicio: 0.2 }, fases: ['Desce', 'Empurra'], forca: 'volta',
     dicas: ['Corpo reto da cabeça aos calcanhares', 'Abdômen e glúteos contraídos', 'Cotovelos a 45°, não abertos em T'],
     vistas: [[62, 12], [90, 5]], foco: [40, 4],

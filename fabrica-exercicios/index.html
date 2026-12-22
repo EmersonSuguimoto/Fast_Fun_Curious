@@ -12,11 +12,13 @@
   <nav id="lista" aria-label="Exercícios por grupo muscular"></nav>
 </aside>
 <main>
-  <div id="palco"><p id="carregando">Esculpindo o manequim…</p></div>
+  <div id="palco"><p id="carregando">Preparando o manequim…</p></div>
   <div id="controles">
     <button id="tocar" type="button" aria-pressed="true">Pausar</button>
     <input id="tempo" type="range" min="0" max="1" step="0.001" value="0" aria-label="Posição no vídeo">
     <output id="relogio">0,0 s</output>
+    <label>Manequim <select id="manequim"><option value="homem">Homem</option><option value="mulher">Mulher</option></select></label>
+    <label>Músculos <select id="musculos"><option value="auto">Trabalhados</option><option value="corpo">Corpo todo</option><option value="pele">Só pele</option></select></label>
     <label>Formato <select id="formato"><option value="vertical">Vertical 9:16</option><option value="quadrado">Quadrado 1:1</option><option value="horizontal">Horizontal 16:9</option></select></label>
     <label>Repetições <input id="reps" type="number" min="1" max="50" value="6"></label>
     <label class="caixa"><input id="legenda" type="checkbox" checked> Textos</label>

@@ -6,7 +6,7 @@ const EM_PE = { quadril: { pos: [0, 0.955, -0.01], rot: [2, 0, 0] }, cabeca: { f
 export const biceps = [
   {
     id: 'rosca-direta', nome: 'Rosca direta', equipamento: 'Barra',
-    primarios: ['biceps'], secundarios: ['antebraco'],
+    primarios: ['biceps'], secundarios: ['braquial', 'antebraco'],
     tempo: { ida: 1.1, pausaFim: 0.3, volta: 1.5, pausaInicio: 0.2 }, fases: ['Sobe', 'Desce'], forca: 'ida',
     dicas: ['Cotovelos colados ao lado do corpo', 'Só o antebraço se move', 'Desça até quase estender o braço'],
     vistas: [[36, 8], [6, 8]], foco: [16, 10],
@@ -19,7 +19,7 @@ export const biceps = [
   },
   {
     id: 'rosca-martelo', nome: 'Rosca martelo', equipamento: 'Halteres',
-    primarios: ['biceps', 'antebraco'], secundarios: ['deltoide_ant'],
+    primarios: ['biceps', 'braquial'], secundarios: ['antebraco', 'deltoide_ant'],
     tempo: { ida: 1.0, pausaFim: 0.3, volta: 1.4, pausaInicio: 0.2 }, fases: ['Sobe', 'Desce'], forca: 'ida',
     dicas: ['Palmas viradas uma para a outra', 'Punhos firmes do início ao fim', 'Evite jogar o tronco para trás'],
     vistas: [[42, 8], [90, 5]], foco: [66, 8],
