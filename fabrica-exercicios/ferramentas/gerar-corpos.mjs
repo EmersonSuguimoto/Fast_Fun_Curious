@@ -3,7 +3,7 @@
 // Só é preciso rodar de novo para mudar porte ou proporção: os arquivos prontos já estão em modelos/.
 //   git clone --depth 1 https://github.com/makehumancommunity/makehuman ../makehuman
 //   node ferramentas/gerar-corpos.mjs ../makehuman
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -249,12 +249,18 @@ for (let f = 0; f < fCorpo.length; f++) {
 }
 const ladoE = fCorpo.map((f) => f.t.reduce((s, t) => s + mh.vt[t][0], 0) / 4 > MEIO === LADO_E_DIREITA);
 const { porcoes, alturas } = assarMapa({ pos: pele1, faces: pl.novas, uv: uv1, usar: (k) => ladoE[k >> 2], destino });
-const esparso = (posicoes) => { // pesos por músculo: só os vértices com valor
-  const P = pesosPorVertice(posicoes, porcoes), idx = [], val = [], ini = [0];
+const esparso = (P) => { // pesos por músculo: só os vértices com valor
+  const idx = [], val = [], ini = [0];
   for (const w of P) { w.forEach((x, i) => { const b = Math.round(x * 255); if (b > 2) { idx.push(i); val.push(b); } }); ini.push(idx.length); }
   return { idx: Uint16Array.from(idx), val: Uint8Array.from(val), ini: Uint32Array.from(ini) };
 };
-const pc = esparso(pele), pr = esparso(pegar(H, roupa.ids));
+const pesosCorpo = pesosPorVertice(pele, porcoes), roupaH = pegar(H, roupa.ids);
+const perto = Array.from({ length: roupa.ids.length }, (_, i) => { // a roupa herda os pesos da pele logo abaixo
+  let m = 9, b = 0;
+  for (let k = 0; k < pele.length; k += 3) { const q = (pele[k] - roupaH[i * 3]) ** 2 + (pele[k + 1] - roupaH[i * 3 + 1]) ** 2 + (pele[k + 2] - roupaH[i * 3 + 2]) ** 2; if (q < m) { m = q; b = k / 3; } }
+  return b;
+});
+const pc = esparso(pesosCorpo), pr = esparso(pesosCorpo.map((w) => Float32Array.from(perto, (v) => w[v])));
 gravarPacote(path.join(destino, 'base.bin'), {
   corpoFaces: Uint16Array.from(corpo.plano), corpoUV: Uint16Array.from(uvCorpo, (x) => (x < 0 ? 65535 : Math.round(lim(x) * 65000))), corpoAltura: alturas,
   corpoPesoIdx: pc.idx, corpoPesoVal: pc.val, corpoPesoIni: pc.ini,

@@ -119,11 +119,18 @@ export function assarMapa({ pos, faces, uv, usar, destino }) {
       }
     }
   }
-  // margem em volta das ilhas, para a filtragem não puxar o fundo
-  for (let it = 0; it < 8; it++) {
-    const novo = [];
-    for (let y = 0; y < ALT; y++) for (let x = 0; x < LARG; x++) { const o = y * LARG + x; if (cheio[o]) continue; const v = x > 0 && cheio[o - 1] ? o - 1 : x < LARG - 1 && cheio[o + 1] ? o + 1 : y > 0 && cheio[o - LARG] ? o - LARG : y < ALT - 1 && cheio[o + LARG] ? o + LARG : -1; if (v >= 0) novo.push(o, v); }
-    for (let i = 0; i < novo.length; i += 2) { const o = novo[i], v = novo[i + 1]; cheio[o] = 1; for (let k = 0; k < 3; k++) { mapa[o * 3 + k] = mapa[v * 3 + k]; ids[o * 3 + k] = ids[v * 3 + k]; } }
+  // margem larga em volta das ilhas, para as versões reduzidas da textura não puxarem o fundo preto
+  let frente = []; for (let o = 0; o < cheio.length; o++) if (cheio[o]) frente.push(o);
+  for (let it = 0; it < 64 && frente.length; it++) {
+    const prox = [];
+    for (const v of frente) {
+      const x = v % LARG;
+      for (const o of [x > 0 ? v - 1 : -1, x < LARG - 1 ? v + 1 : -1, v - LARG, v + LARG]) {
+        if (o < 0 || o >= cheio.length || cheio[o]) continue;
+        cheio[o] = 1; prox.push(o); for (let k = 0; k < 3; k++) { mapa[o * 3 + k] = mapa[v * 3 + k]; ids[o * 3 + k] = ids[v * 3 + k]; }
+      }
+    }
+    frente = prox;
   }
   gravarPNG(path.join(destino, 'musculos.png'), LARG, ALT, mapa); gravarPNG(path.join(destino, 'musculos-id.png'), LARG, ALT, ids);
   // relevo por vértice (malha subdividida), para dar volume de verdade à pele

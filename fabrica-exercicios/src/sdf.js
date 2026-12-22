@@ -1,11 +1,9 @@
 // Modelagem por campos de distância (SDF) + malha por "surface nets".
-// O corpo inteiro nasce daqui: músculos são elipsoides fundidos suavemente.
+// Usada nas peças pequenas do manequim: tênis e coque.
 
 const V = {
   sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-  norm: (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
 };
 
 /** Elipsoide alinhado aos eixos. */
@@ -25,33 +23,6 @@ function distElipsoide(px, py, pz, r) {
   const bx = ax / r[0], by = ay / r[1], bz = az / r[2];
   const k1 = Math.sqrt(bx * bx + by * by + bz * bz);
   return (k0 * (k0 - 1)) / k1;
-}
-
-/**
- * Ventre muscular: elipsoide esticado da origem `a` até a inserção `b`.
- * `larg` = meia-largura, `esp` = meia-espessura, `fora` = direção que aponta para a pele.
- */
-export function ventre(a, b, larg, esp, fora = [0, 0, 1], extra = {}) {
-  const ey = V.norm(V.sub(b, a));
-  const f = V.sub(fora, ey.map((v) => v * V.dot(fora, ey)));
-  const ez = V.norm(f);
-  const ex = V.cross(ey, ez);
-  const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-  const comp = Math.hypot(...V.sub(b, a)) / 2;
-  const r = [larg, comp * 1.04, esp];
-  const ext = [0, 1, 2].map((i) => Math.hypot(ex[i] * r[0], ey[i] * r[1], ez[i] * r[2]));
-  return {
-    ...extra,
-    min: c.map((v, i) => v - ext[i]), max: c.map((v, i) => v + ext[i]),
-    u: (x, y, z) => (x - c[0]) * ex[0] + (y - c[1]) * ex[1] + (z - c[2]) * ex[2], // posição transversal às fibras
-    d(x, y, z) {
-      const px = x - c[0], py = y - c[1], pz = z - c[2];
-      return distElipsoide(
-        px * ex[0] + py * ex[1] + pz * ex[2],
-        px * ey[0] + py * ey[1] + pz * ey[2],
-        px * ez[0] + py * ez[1] + pz * ez[2], r);
-    },
-  };
 }
 
 /** Cone arredondado (cápsula com raios diferentes nas pontas). */

@@ -38,7 +38,7 @@ export function cascas(modelo, { pos, nor, rep, tri }) {
 }
 
 export function materialCabelo(uni, modelo, coque = false) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, side: coque ? THREE.FrontSide : THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, side: coque ? THREE.FrontSide : THREE.DoubleSide, alphaToCoverage: !coque });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRep; attribute float aCasca; varying vec3 vRep; varying float vH;')
@@ -61,10 +61,10 @@ export function materialCabelo(uni, modelo, coque = false) {
         float borda = couroSD(vRep) + (ruido(vRep * 260.0) - 0.5) * 0.007 + (ruido(vRep * 900.0) - 0.5) * 0.006;
         float alt = (0.40 * mecha + 0.60 * fino) * 0.95 + 0.12;
         alt *= smoothstep(-0.001, ${modelo === 'mulher' ? '0.012' : '0.018'}, borda);
-        if (borda < 0.0 || vH > max(alt, ${modelo === 'mulher' ? '0.72 * smoothstep(0.002, 0.020, borda)' : '0.32 * smoothstep(0.0, 0.010, borda)'})) discard;`}
+        float sobra = min(borda * 30.0, max(alt, ${modelo === 'mulher' ? '0.72 * smoothstep(0.002, 0.020, borda)' : '0.32 * smoothstep(0.0, 0.010, borda)'}) - vH), aa = fwidth(sobra) + 1e-5; diffuseColor.a = smoothstep(-aa, aa, sobra); if (diffuseColor.a < 0.05) discard;`}
         gMecha = mecha * 0.7 + fino * 0.3;
         diffuseColor.rgb = uCabelo * mix(0.55, ${modelo === 'mulher' ? '2.1' : '1.9'}, ${coque ? '1.0' : 'smoothstep(0.0, 1.0, vH)'} * (0.35 + 0.65 * gMecha));`)
-      .replace('#include <normal_fragment_maps>', `normal = relevo(-vViewPosition, normal, gMecha * ${modelo === 'mulher' ? '0.0016' : '0.0010'});`);
+      .replace('#include <normal_fragment_maps>', `normal = relevo(-vViewPosition, normal, gMecha * ${modelo === 'mulher' ? '0.0012' : '0.0008'}, vec2(0.0));`);
   };
   return mat;
 }

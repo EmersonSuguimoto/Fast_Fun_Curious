@@ -82,7 +82,7 @@ export const gluteos = [
     primarios: ['gluteo'], secundarios: ['posterior', 'adutores'],
     tempo: { ida: 1.0, pausaFim: 0.5, volta: 1.4, pausaInicio: 0.2 }, fases: ['Sobe', 'Desce'], forca: 'ida',
     dicas: ['Escápulas apoiadas na borda do banco', 'Queixo levemente recolhido', 'Aperte os glúteos no topo'],
-    vistas: [[52, 12], [128, 12]], foco: [130, 5],
+    vistas: [[52, 12], [128, 12]], foco: [50, -2],
     montar: () => ({ banco: eq.bancoTransversal({ topo: 0.42, z: -0.56 }), barra: eq.barra({ anilhas: [0.17, 0.17] }), almofada: eq.almofadaBarra() }),
     pose: (c) => {
       const rx = mix(-56, -90, c);

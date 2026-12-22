@@ -34,17 +34,20 @@ export const GLSL_RUIDO = `
 
 /** Perturba a normal a partir de uma altura (em metros) já amostrada na tela. */
 export const GLSL_RELEVO = `
-  vec3 relevo(vec3 pos, vec3 n, float h){
+  vec3 relevo(vec3 pos, vec3 n, float h, vec2 extra){
     vec3 dx = dFdx(pos), dy = dFdy(pos), r1 = cross(dy, n), r2 = cross(n, dx);
     float det = dot(dx, r1) * (gl_FrontFacing ? 1.0 : -1.0);
-    vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-    return normalize(abs(det) * n - g);
+    vec2 dh = vec2(dFdx(h), dFdy(h)) + extra;
+    vec3 g = sign(det) * (dh.x * r1 + dh.y * r2);
+    // em ângulo rasante a derivada na tela explode: limita a inclinação
+    float lim = abs(det) * 0.85, t = length(g); g *= t > lim ? lim / t : 1.0;
+    return normalize(abs(det) * n - g * smoothstep(0.02, 0.30, abs(dot(normalize(pos), n))));
   }`;
 
 /** Lê o mapa muscular: relevo, tendão, fibras e destaque de cada músculo. */
 const GLSL_MUSCULO = `
   uniform sampler2D uMapa, uIds, uTabela; uniform vec3 uPrim, uSec, uMusculo, uFascia, uTendao; uniform float uBrilho, uFundo;
-  struct Musculo { vec3 cor; float altura; vec3 luz; float ativo, miolo; };
+  struct Musculo { vec3 cor; float altura; vec3 luz; float ativo, miolo; vec2 grad; };
   Musculo lerMusculo(vec2 uv, vec3 rep){
     Musculo m;
     vec4 t = texture2D(uMapa, uv);
@@ -73,7 +76,8 @@ const GLSL_MUSCULO = `
     vec3 fascia = uFascia * mix(0.86, 1.05, ruido(rep * vec3(60.0, 160.0, 60.0)));
     m.ativo = ativo; m.miolo = smoothstep(0.33, 0.60, alt); // miolo: some aos poucos nos sulcos da borda
     m.cor = mix(fascia, cor, smoothstep(0.35, 0.65, musc));
-    m.altura = max(0.0, alt - 0.33) * 0.0065 + fib * 0.00055 * (1.0 - tend * 0.6) * musc;
+    m.altura = fib * 0.00035 * (1.0 - tend * 0.6) * musc * (1.0 - smoothstep(0.12, 0.55, larg));
+    m.grad = (vec2(texture2D(uMapa, uv + dFdx(uv)).r, texture2D(uMapa, uv + dFdy(uv)).r) - alt) * 0.0065 * step(0.33, alt);
     m.luz = (uPrim * a.r + uSec * a.g * 0.45) * uBrilho * mix(0.35, 1.2, fib) * (1.0 - 0.85 * sulco) * (1.0 - 0.6 * tend);
     return m;
   }`;
@@ -82,6 +86,10 @@ const VERTICE = [['#include <common>', `#include <common>
     attribute vec2 aUV; attribute vec4 aAtiv; varying vec2 vUVm; varying vec4 vAtiv; varying vec3 vRep; attribute vec3 aRep; uniform float uFlex;`],
 ['#include <begin_vertex>', `#include <begin_vertex>
     transformed += objectNormal * aAtiv.z * uFlex; vUVm = aUV; vAtiv = aAtiv; vRep = aRep;`]];
+
+/** Sob tecido opaco a pele encolhe para dentro: nunca atravessa a roupa nem deixa furo. */
+const ENCOLHE = [['#include <begin_vertex>', `#include <begin_vertex>
+    transformed -= objectNormal * 0.014 * smoothstep(0.002, 0.022, roupaSD(aRep)) * (1.0 - smoothstep(0.03, 0.22, max(aAtiv.x, aAtiv.y)));`]];
 
 const trocar = (txt, pares) => pares.reduce((t, [a, b]) => { if (!t.includes(a)) throw new Error(`shader sem ${a}`); return t.replace(a, b); }, txt);
 
@@ -95,32 +103,30 @@ const GLSL_JANELA = `
     return max(j * at.w, corpo * uRaio);
   }
   // A roupa só fica transparente sobre o músculo trabalhado, nunca no corpo todo.
-  float transparencia(vec4 at){ return smoothstep(0.12, 0.62, max(at.x, at.y)) * uJanela; }`;
+  float transparencia(vec4 at){ return smoothstep(0.22, 0.70, max(at.x, at.y)) * uJanela; }`;
 
 export function materialPele(uni, cor) {
   const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.56, metalness: 0, clearcoat: 0.10, clearcoatRoughness: 0.55 });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni);
-    s.vertexShader = trocar(s.vertexShader, VERTICE);
+    s.vertexShader = trocar(trocar(s.vertexShader, ENCOLHE), VERTICE).replace('void main() {', `${GLSL_ROUPA}\nvoid main() {`);
     s.fragmentShader = trocar(s.fragmentShader, [['#include <common>', `#include <common>
         uniform vec3 uPele, uCabelo, uLabio, uTecido; uniform float uHomem; varying vec2 vUVm; varying vec4 vAtiv; varying vec3 vRep;
         ${GLSL_ROUPA}${GLSL_RUIDO}${GLSL_RELEVO}${GLSL_MUSCULO}${GLSL_JANELA}${GLSL_COURO}
-        float gAbre, gAltura; vec3 gLuz;`],
+        float gAbre, gAltura; vec3 gLuz; vec2 gGrad;`],
     ['#include <color_fragment>', `
         vec3 p = vRep, ps = vec3(abs(p.x), p.yz);
         float n1 = ruido(p * 28.0), n2 = ruido(p * 130.0), n3 = ruido(p * 520.0);
         float sd = roupaSD(p);
         float tecido = smoothstep(0.003, 0.006, sd), jan = vUVm.x < -0.5 ? 0.0 : abertura(p, vAtiv, n1);
-        float transp = transparencia(vAtiv);
-        if (sd > 0.012 && transp < 0.02) discard; // coberto por tecido opaco: não aparece nunca
-        tecido *= step(0.02, transp); gAbre = max(jan, tecido);
+        gAbre = max(jan, tecido);
         // ---- pele: tom, manchas suaves e áreas mais coradas
         vec3 pele = uPele * (0.93 + 0.10 * n1 + 0.05 * n2 + 0.05 * (n3 - 0.5));
         float corado = 0.55 * bola(ps, vec3(0.112, 0.505, 0.050), vec3(0.045, 0.055, 0.05)) + 0.5 * bola(ps, vec3(0.044, 1.645, 0.105), vec3(0.030, 0.024, 0.04))
           + 0.5 * bola(ps, vec3(0.0, 1.655, 0.145), vec3(0.018, 0.018, 0.03)) + 0.6 * bola(ps, vec3(0.082, 1.680, 0.03), vec3(0.02, 0.04, 0.04));
         pele = mix(pele, pele * vec3(1.08, 0.80, 0.76), corado * 0.7);
         ${cor}
-        gLuz = vec3(0.0); gAltura = n3 * 0.00010 + n2 * 0.00012;
+        gGrad = vec2(0.0); gLuz = vec3(0.0); gAltura = n3 * 0.00010 + n2 * 0.00012;
         vec3 final = pele;
         if (gAbre > 0.002) {
           Musculo m = lerMusculo(vUVm, p);
@@ -129,12 +135,12 @@ export function materialPele(uni, cor) {
           m.cor = mix(m.cor, uTecido, tecido * (1.0 - viz)); gAbre *= mix(viz, 1.0, tecido);
           float borda = smoothstep(0.05, 0.45, gAbre) * (1.0 - smoothstep(0.45, 0.95, gAbre));
           final = mix(pele, m.cor, gAbre); final = mix(final, pele * vec3(1.12, 0.80, 0.74), borda * 0.25);
-          gLuz = m.luz * gAbre; gAltura = mix(gAltura, m.altura, gAbre);
+          gLuz = m.luz * gAbre; gAltura = mix(gAltura, m.altura, gAbre); gGrad = m.grad * gAbre;
         }
         diffuseColor.rgb = final;`],
     ['#include <normal_fragment_maps>', `
-        normal = relevo(-vViewPosition, normal, gAltura);`],
-    ['#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, 0.42, gAbre);`],
+        normal = relevo(-vViewPosition, normal, gAltura, gGrad);`],
+    ['#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, 0.50, gAbre);`],
     ['#include <emissivemap_fragment>', `
         totalEmissiveRadiance += gLuz;
         // espalhamento de luz sob a pele, aproximado: contorno levemente avermelhado
@@ -156,7 +162,7 @@ export function materialRoupa(uni) {
         ${GLSL_ROUPA}${GLSL_RUIDO}${GLSL_RELEVO}${GLSL_JANELA}
         float gAlt;`],
     ['#include <color_fragment>', `
-        vec3 p = vRep; float sd = roupaSD(p); if (sd < 0.0) discard;
+        vec3 p = vRep; float sd = roupaSD(p), aa = fwidth(sd) + 1e-6; if (sd < -aa) discard;
         float w = fwidth(p.y) + 1e-5, ehTop = step(shortSD(p), topSD(p));
         float cintura = 1.030 - 0.14 * max(p.z, 0.0) - p.y;
         vec3 cor = uTecido * (0.94 + 0.10 * ruido(p * 700.0));
@@ -168,8 +174,8 @@ export function materialRoupa(uni) {
         gAlt = smoothstep(0.0, 0.004, sd) * 0.0016 - costura * 0.0004 + 0.0011 * ruido(vec3(p.x * 26.0, p.y * 60.0, p.z * 26.0)) * (1.0 - faixa);
         diffuseColor.rgb = cor * smoothstep(-0.002, 0.005, sd);
         float ab = transparencia(vAtiv);
-        diffuseColor.a = 1.0 - 0.92 * smoothstep(0.02, 0.8, ab);`],
-    ['#include <normal_fragment_maps>', 'normal = relevo(-vViewPosition, normal, gAlt);']]);
+        diffuseColor.a = (1.0 - 0.92 * smoothstep(0.02, 0.8, ab)) * smoothstep(-aa, aa, sd);`],
+    ['#include <normal_fragment_maps>', 'normal = relevo(-vViewPosition, normal, gAlt, vec2(0.0));']]);
   };
   return mat;
 }
@@ -199,7 +205,7 @@ export const GLSL_COURO = `
     l = mix(l, 1.700, smoothstep(-0.052, -0.022, z));                     // atrás e por cima da orelha
     l = mix(l, uHomem > 0.5 ? 1.672 : 1.690, smoothstep(0.018, 0.026, z)); // costeleta
     l = mix(l, 1.722, smoothstep(0.040, 0.054, z));                       // têmpora
-    l = mix(l, 1.7605 - 0.10 * max(0.0, 0.016 - ax) - 0.12 * max(0.0, ax - 0.045), smoothstep(0.058, 0.084, z)); // testa
+    l = mix(l, (uHomem > 0.5 ? 1.7600 : 1.7530) - 0.10 * max(0.0, 0.016 - ax) - 0.12 * max(0.0, ax - 0.045), smoothstep(0.058, 0.084, z)); // testa
     l = mix(l, 1.712, smoothstep(0.0765, 0.0785, ax) * step(z, 0.05));     // orelha fica de fora
     return p.y - l;
   }`;
