@@ -113,13 +113,13 @@ export function materialPele(uni, cor) {
     s.fragmentShader = trocar(s.fragmentShader, [['#include <common>', `#include <common>
         uniform vec3 uPele, uCabelo, uLabio, uTecido; uniform float uHomem; varying vec2 vUVm; varying vec4 vAtiv; varying vec3 vRep;
         ${GLSL_ROUPA}${GLSL_RUIDO}${GLSL_RELEVO}${GLSL_MUSCULO}${GLSL_JANELA}${GLSL_COURO}
-        float gAbre, gAltura; vec3 gLuz; vec2 gGrad;`],
+        float gAbre, gAltura, gPano; vec3 gLuz; vec2 gGrad;`],
     ['#include <color_fragment>', `
         vec3 p = vRep, ps = vec3(abs(p.x), p.yz);
         float n1 = ruido(p * 28.0), n2 = ruido(p * 130.0), n3 = ruido(p * 520.0);
         float sd = roupaSD(p);
         float tecido = smoothstep(0.003, 0.006, sd), jan = vUVm.x < -0.5 ? 0.0 : abertura(p, vAtiv, n1);
-        gAbre = max(jan, tecido);
+        gAbre = max(jan, tecido); gPano = 0.0;
         // ---- pele: tom, manchas suaves e áreas mais coradas
         vec3 pele = uPele * (0.93 + 0.10 * n1 + 0.05 * n2 + 0.05 * (n3 - 0.5));
         float corado = 0.55 * bola(ps, vec3(0.112, 0.505, 0.050), vec3(0.045, 0.055, 0.05)) + 0.5 * bola(ps, vec3(0.044, 1.645, 0.105), vec3(0.030, 0.024, 0.04))
@@ -132,22 +132,25 @@ export function materialPele(uni, cor) {
           Musculo m = lerMusculo(vUVm, p);
           // fora do músculo trabalhado a pele (ou o tecido) volta quase inteira; na vista de corpo todo, não
           float viz = mix(0.05, 1.0, max(m.ativo * m.miolo, uRaio * (1.0 - tecido)));
-          m.cor = mix(m.cor, uTecido, tecido * (1.0 - viz)); gAbre *= mix(viz, 1.0, tecido);
+          gPano = tecido * (1.0 - viz); // coberto pela roupa: cor, relevo e brilho de tecido
+          m.cor = mix(m.cor, uTecido * (0.94 + 0.10 * n3), gPano); gAbre *= mix(viz, 1.0, tecido);
           float borda = smoothstep(0.05, 0.45, gAbre) * (1.0 - smoothstep(0.45, 0.95, gAbre));
           final = mix(pele, m.cor, gAbre); final = mix(final, pele * vec3(1.12, 0.80, 0.74), borda * 0.25);
-          gLuz = m.luz * gAbre; gAltura = mix(gAltura, m.altura, gAbre); gGrad = m.grad * gAbre;
+          gLuz = m.luz * gAbre * (1.0 - gPano); gAltura = mix(gAltura, m.altura, gAbre) * (1.0 - gPano); gGrad = m.grad * gAbre * (1.0 - gPano);
         }
         diffuseColor.rgb = final;`],
     ['#include <normal_fragment_maps>', `
         normal = relevo(-vViewPosition, normal, gAltura, gGrad);`],
-    ['#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, 0.50, gAbre);`],
+    ['#include <roughnessmap_fragment>', `float roughnessFactor = mix(mix(roughness, 0.50, gAbre), 0.78, gPano);`],
+    ['#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.clearcoat *= 1.0 - gPano;`],
     ['#include <emissivemap_fragment>', `
         totalEmissiveRadiance += gLuz;
         // espalhamento de luz sob a pele, aproximado: contorno levemente avermelhado
         float ndv = 1.0 - abs(dot(normalize(vViewPosition), normal));
         totalEmissiveRadiance += uPele * vec3(0.16, 0.045, 0.030) * ndv * ndv * (1.0 - gAbre);
         // pele translúcida por cima do músculo
-        totalEmissiveRadiance += uPele * 0.30 * pow(ndv, 3.0) * gAbre;`]]);
+        totalEmissiveRadiance += uPele * 0.30 * pow(ndv, 3.0) * gAbre * (1.0 - gPano);`]]);
   };
   return mat;
 }

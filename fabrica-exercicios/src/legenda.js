@@ -81,6 +81,8 @@ export function desenharLegenda(g, formato, ex, grupo, q) {
   const sombra = (x0, y0, x1, y1, a) => { const s = g.createLinearGradient(x0, y0, x1, y1); s.addColorStop(0, `rgba(8,10,14,${a})`); s.addColorStop(1, 'rgba(8,10,14,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); };
   if (horiz) sombra(0, 0, w * 0.46, 0, 0.42); else { sombra(0, 0, 0, h * 0.26, 0.40); sombra(0, h, 0, h * 0.60, 0.52); }
 
+  g.shadowColor = 'rgba(8,10,14,.75)'; g.shadowBlur = 16 * g.canvas.width / w; // leitura sobre peças claras
+
   // título
   const a = entra(q.t, 0.05, 0.5); g.globalAlpha = a; g.fillStyle = '#fff';
   const dx = (1 - a) * -40;
